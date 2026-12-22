@@ -400,6 +400,8 @@ input.top3-text:focus{
         <div class="frase-text" id="frase-text">La constancia no es lo que hacés un buen día. Es lo que hacés cuando no tenés ganas.</div>
         <div class="frase-refresh" onclick="refreshFrase()">↻ otra frase</div>
       </div>
+      <!-- CUENTA REGRESIVA -->
+      <div id="cuenta-regresiva"></div>
       <div class="quick-stats fu fu3">
         <div class="stat-card"><div class="stat-num" id="stat-hab">—</div><div class="stat-label">Hábitos hoy</div></div>
         <div class="stat-card"><div class="stat-num" style="color:var(--accent4)" id="stat-racha">—</div><div class="stat-label">Días de racha</div></div>
@@ -837,7 +839,57 @@ const RACHA_KEY = 'franos-racha';
 const SESION_KEY = 'franos-last-sesion';
 
 function getXP(){ try{return parseInt(localStorage.getItem(XP_KEY)||'0');}catch{return 0;} }
-function setXP(v){ try{localStorage.setItem(XP_KEY, Math.max(0,v));}catch{} }
+function setXP(v){
+  const nuevo = Math.max(0,v);
+  const delta = nuevo - getXP();
+  try{localStorage.setItem(XP_KEY, nuevo);}catch{}
+  if(delta){ setXPPend(getXPPend() + delta); syncXP(); }
+}
+
+// XP en la cuenta (Supabase). Lo que no se pudo subir queda pendiente y se reintenta.
+const XP_OWNER_KEY = 'franos-xp-user';
+function xpPendKey(){ return 'franos-xp-pend-' + (currentUser?.id||''); }
+function getXPPend(){ try{return parseInt(localStorage.getItem(xpPendKey())||'0')||0;}catch{return 0;} }
+function setXPPend(v){ try{localStorage.setItem(xpPendKey(), v);}catch{} }
+let xpSync = false, xpSyncOtra = false;
+async function syncXP(){
+  const uid = currentUser?.id;
+  if(!uid || !authToken) return;
+  if(xpSync){ xpSyncOtra = true; return; }
+  xpSync = true;
+  const ctrl = new AbortController();
+  const timer = setTimeout(()=>ctrl.abort(), 8000);
+  let ok = false;
+  try{
+    const owner = localStorage.getItem(XP_OWNER_KEY);
+    const delta = getXPPend();
+    // Primera vez en este dispositivo: sube el XP que ya tenía guardado
+    const base = owner ? 0 : Math.max(0, getXP() - delta);
+    const res = await fetch(`${SB}/rest/v1/rpc/sumar_xp`, {
+      method:'POST', signal:ctrl.signal,
+      headers:{'apikey':KEY,'Authorization':'Bearer '+authToken,'Content-Type':'application/json'},
+      body:JSON.stringify({p_delta:delta, p_base:base})
+    });
+    if(!res.ok) throw new Error(await res.text());
+    const total = await res.json();
+    if(typeof total !== 'number') throw new Error('respuesta inesperada');
+    if(currentUser?.id === uid){
+      const resto = getXPPend() - delta;
+      setXPPend(resto);
+      localStorage.setItem(XP_KEY, Math.max(0, total + resto));
+      localStorage.setItem(XP_OWNER_KEY, uid);
+      updateXPDisplay();
+      ok = true;
+    }
+  }catch(e){ console.warn('syncXP:', e.message); }
+  finally{
+    clearTimeout(timer);
+    xpSync = false;
+    const otra = xpSyncOtra; xpSyncOtra = false;
+    if(ok && otra && getXPPend()) syncXP();
+  }
+}
+window.addEventListener('online', ()=>syncXP());
 
 function getTodayLog(){
   try{
@@ -975,6 +1027,7 @@ function loadApp(){
   document.getElementById('frase-text').textContent=FRASES[fi];
   registrarSesion();
   updateXPDisplay();
+  syncXP();
   initNotifications();
   updateTime();
   updateNotifBadge();
@@ -1248,7 +1301,43 @@ function switchTab(section, tab){
 function showToast(msg){const t=document.getElementById('toast');if(!t)return;t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
 
 // ── HOME ──
+// ── CUENTA REGRESIVA (metas con fecha) ──
+function diasHasta(fecha){ return Math.round((new Date(fecha+'T12:00:00Z') - new Date(today()+'T12:00:00Z'))/86400000); }
+async function loadCuentaRegresiva(){
+  const el=document.getElementById('cuenta-regresiva');
+  if(!el) return;
+  try{
+    const metas=(await sb('metas','GET',null,`?fecha_limite=gte.${today()}&order=fecha_limite.asc`)).slice(0,3);
+    if(!metas.length){
+      el.innerHTML=`<div class="card" style="cursor:pointer;text-align:center;font-size:13px;color:var(--text3)" onclick="openModal('meta')">⏳ Agregá una meta con fecha y mirá la cuenta regresiva acá</div>`;
+      return;
+    }
+    const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    el.innerHTML=metas.map((m,i)=>{
+      const dias=diasHasta(m.fecha_limite);
+      const obj=Number(m.objetivo)||0, act=Number(m.actual)||0;
+      const falta=Math.max(0,obj-act);
+      const pct=obj?Math.min(100,Math.round(act/obj*100)):0;
+      const titulo=`${esc(m.icono||'🎯')} ${esc(m.nombre)}`;
+      const plata=!obj?'':falta?`Faltan ${fmtMoney(falta)}${dias>=7?` · ${fmtMoney(Math.ceil(falta/(dias/7)))} por semana`:''}`:'✅ Plata lista';
+      const barra=obj?`<div class="level-bar" style="margin-top:12px"><div class="level-fill" style="width:${pct}%;background:var(--accent3)"></div></div>
+        <div class="row-between" style="font-size:12px;color:var(--text2);margin-top:8px"><span>${plata}</span><span>${pct}%</span></div>`:'';
+      const accion=obj?` onclick="openModal('abono','${m.id}')"`:'';
+      const num=dias===0?'¡Hoy!':dias;
+      const unidad=dias===0?'':dias===1?'día':'días';
+      if(i===0) return `<div class="card"${accion} style="${obj?'cursor:pointer':''}">
+        <div class="card-label">${titulo}</div>
+        <div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:'DM Serif Display',serif;font-size:64px;line-height:1;color:var(--accent)">${num}</span><span style="font-size:16px;color:var(--text2)">${unidad}</span></div>
+        ${barra}</div>`;
+      return `<div class="card"${accion} style="${obj?'cursor:pointer':''}">
+        <div class="row-between"><span style="font-size:14px;font-weight:500">${titulo}</span><span style="font-size:14px;color:var(--accent);font-weight:600;white-space:nowrap">${num} ${unidad}</span></div>
+        ${barra}</div>`;
+    }).join('');
+  }catch(e){console.warn('cuenta regresiva:',e.message);}
+}
+
 async function loadHome(){
+  loadCuentaRegresiva();
   try{
     const prios=await sb('prioridades','GET',null,`?fecha=eq.${today()}&order=orden.asc`);
     renderTop3(prios);
@@ -1492,7 +1581,7 @@ async function loadMetas(){
     const metas=await sb('metas','GET',null,'?order=created_at.asc');
     const el=document.getElementById('metas-list');
     el.innerHTML=metas.length?metas.map(m=>{
-      const pct=Math.min(100,Math.round((m.actual/m.objetivo)*100));
+      const pct=Number(m.objetivo)?Math.min(100,Math.round((m.actual/m.objetivo)*100)):0;
       const meses=mesesRestantes(m.fecha_limite);
       const restante=Math.max(0,m.objetivo-m.actual);
       const porMes=meses>0?Math.ceil(restante/meses):null;
@@ -1500,7 +1589,7 @@ async function loadMetas(){
       return `<div style="margin-bottom:16px;background:var(--bg3);border-radius:16px;padding:14px">
         <div class="row-between" style="margin-bottom:6px">
           <div style="font-size:14px;font-weight:500">${m.icono||'🎯'} ${m.nombre}</div>
-          <div style="font-size:12px;color:var(--text2)">${fmtMoney(m.actual)} / ${fmtMoney(m.objetivo)}</div>
+          <div style="font-size:12px;color:var(--text2)">${Number(m.objetivo)?`${fmtMoney(m.actual)} / ${fmtMoney(m.objetivo)}`:''}</div>
         </div>
         <div class="level-bar" style="margin-bottom:8px"><div class="level-fill" style="width:${pct}%;background:var(--accent3)"></div></div>
         ${fechaStr?`<div style="font-size:11px;color:var(--text3);margin-bottom:4px">📅 Límite: ${fechaStr}${meses!==null?' · '+meses+' mes'+(meses!==1?'es':'')+' restante'+(meses!==1?'s':''):''}</div>`:''}
@@ -1795,7 +1884,7 @@ function openModal(type,extra=''){
   else if(type==='meta'){html+=`<div class="modal-title">Nueva meta</div>
     <input class="modal-input" id="m-mnom" placeholder="Nombre (ej: Viaje a Bariloche)">
     <div class="modal-row">
-      <input class="modal-input" id="m-mobj" type="number" placeholder="Objetivo $" style="margin-bottom:0">
+      <input class="modal-input" id="m-mobj" type="number" placeholder="Objetivo $ (opcional con fecha)" style="margin-bottom:0">
       <input class="modal-input" id="m-micon" placeholder="Ícono 🎯" style="margin-bottom:0">
     </div>
     <div style="font-size:12px;color:var(--text3);margin:10px 0 4px">📅 Fecha límite (opcional)</div>
@@ -1981,9 +2070,9 @@ async function guardarEvento(){const titulo=document.getElementById('m-etit')?.v
     earnXP('agenda-evento',1,1);}catch{showToast('Error');}}
 async function guardarFinanza(){const desc=document.getElementById('m-fdesc')?.value.trim();const monto=parseFloat(document.getElementById('m-fmonto')?.value);const icono=document.getElementById('m-ficon')?.value.trim()||'💰';const fecha=document.getElementById('m-ffecha')?.value||today();if(!desc||!monto){showToast('Completá los campos');return;}try{await sb('finanzas','POST',{descripcion:desc,monto,tipo:finTipo,icono,fecha,categoria:finCatActual||'Otros'});closeModal();showToast('Guardado ✓');loadFinanzas();
     earnXP('agenda-finanza',1,1);}catch{showToast('Error');}}
-async function guardarMeta(){const nombre=document.getElementById('m-mnom')?.value.trim();const objetivo=parseFloat(document.getElementById('m-mobj')?.value);const icono=document.getElementById('m-micon')?.value.trim()||'🎯';if(!nombre||!objetivo){showToast('Completá los campos');return;}try{const fechaLimite=document.getElementById('m-mfecha')?.value||null;
-    await sb('metas','POST',{nombre,objetivo,actual:0,icono,fecha_limite:fechaLimite});closeModal();showToast('Meta creada ✓');loadMetas();}catch{showToast('Error');}}
-async function guardarAbono(metaId){const monto=parseFloat(document.getElementById('m-abono')?.value);if(!monto){showToast('Ingresá un monto');return;}try{const meta=await sb('metas','GET',null,`?id=eq.${metaId}`);await sb('metas','PATCH',{actual:Number(meta[0].actual)+monto},`?id=eq.${metaId}`);closeModal();showToast(`+${fmtMoney(monto)} abonado ✓`);loadMetas();}catch{showToast('Error');}}
+async function guardarMeta(){const nombre=document.getElementById('m-mnom')?.value.trim();const objetivo=parseFloat(document.getElementById('m-mobj')?.value)||0;const icono=document.getElementById('m-micon')?.value.trim()||'🎯';if(!nombre||(!objetivo&&!document.getElementById('m-mfecha')?.value)){showToast('Poné un nombre y un monto o una fecha');return;}try{const fechaLimite=document.getElementById('m-mfecha')?.value||null;
+    await sb('metas','POST',{nombre,objetivo,actual:0,icono,fecha_limite:fechaLimite});closeModal();showToast('Meta creada ✓');loadMetas();loadCuentaRegresiva();}catch{showToast('Error');}}
+async function guardarAbono(metaId){const monto=parseFloat(document.getElementById('m-abono')?.value);if(!monto){showToast('Ingresá un monto');return;}try{const meta=await sb('metas','GET',null,`?id=eq.${metaId}`);await sb('metas','PATCH',{actual:Number(meta[0].actual)+monto},`?id=eq.${metaId}`);closeModal();showToast(`+${fmtMoney(monto)} abonado ✓`);loadMetas();loadCuentaRegresiva();}catch{showToast('Error');}}
 async function guardarLogro(){const logro=document.getElementById('m-logro')?.value.trim();if(!logro){showToast('Escribí un logro');return;}closeModal();const chip=document.createElement('div');chip.className='logro-chip';chip.textContent=logro;chip.onclick=()=>{chip.remove();syncLogros();};document.getElementById('logros-hoy')?.appendChild(chip);syncLogros();showToast('Logro agregado ✓');}
 async function guardarLibro(){
   const titulo=document.getElementById('m-btit')?.value.trim();const autor=document.getElementById('m-baut')?.value.trim();const estado=document.getElementById('m-best')?.value||'pendiente';

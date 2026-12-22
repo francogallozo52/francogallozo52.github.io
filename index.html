@@ -338,10 +338,8 @@ input.top3-text:focus{
 .book-progress-fill{height:100%;background:var(--accent3);border-radius:2px;transition:width .4s}
 .book-progress-text{font-size:10px;color:var(--text3);font-weight:500}
 /* === iPHONE === */
-/* --hueco: franja que iOS deja sin usar abajo en la app instalada (la mide el script) */
-:root{--hueco:0px;--pie:max(4px,calc(env(safe-area-inset-bottom,0px) - 20px))}
-#app,#modal-overlay{bottom:calc(0px - var(--hueco))}
-#toast{bottom:calc(80px + var(--pie) - var(--hueco))}
+:root{--pie:max(4px,calc(env(safe-area-inset-bottom,0px) - 20px))}
+#toast{bottom:calc(80px + var(--pie))}
 :root{--text3:#746e68}
 [data-theme="dark"]{--text3:#8f8b85}
 html,body{overscroll-behavior:none}
@@ -379,7 +377,7 @@ input::-webkit-date-and-time-value{text-align:left}
 .nav-item .ni svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
 .nav-item .nl{color:inherit;letter-spacing:-.1px}
 .nav-item.active,.nav-item.active .nl{color:var(--accent)}
-#fab-btn{bottom:calc(70px + var(--pie) - var(--hueco));right:16px;font-size:0}
+#fab-btn{bottom:calc(70px + var(--pie));right:16px;font-size:0}
 #fab-btn svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round}
 /* Listas que habían quedado sin estilo */
 .evento-item,.fin-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
@@ -407,21 +405,6 @@ img.book-cover,img.serie-poster{display:block}
 .serie-progress-fill{height:100%;background:var(--accent3)}
 .serie-progress-text,.book-progress-text{font-size:11px;color:var(--text3)}
 </style>
-<script>
-// App instalada en iPhone: iOS a veces informa una altura menor a la real y queda una franja vacía abajo
-(function(){
-  function medir(){
-    let h=0;
-    if(navigator.standalone===true && innerHeight>innerWidth){
-      const d=Math.max(screen.width,screen.height)-innerHeight;
-      if(d>0 && d<=80) h=d;
-    }
-    document.documentElement.style.setProperty('--hueco',h+'px');
-  }
-  medir();
-  ['resize','orientationchange','pageshow'].forEach(e=>addEventListener(e,()=>{medir();setTimeout(medir,400);}));
-})();
-</script>
 </head>
 <body>
 

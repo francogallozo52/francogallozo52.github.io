@@ -337,6 +337,30 @@ input.top3-text:focus{
 .book-progress-bar{height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;margin-bottom:4px}
 .book-progress-fill{height:100%;background:var(--accent3);border-radius:2px;transition:width .4s}
 .book-progress-text{font-size:10px;color:var(--text3);font-weight:500}
+/* === TU AÑO === */
+#anio{position:fixed;inset:0;z-index:3000;display:none;color:#fff;transition:background .4s;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#anio.open{display:flex;flex-direction:column}
+.anio-barras{display:flex;gap:4px;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 0}
+.anio-barras i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3)}
+.anio-barras i.on{background:#fff}
+.anio-top{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 0 18px;font-size:13px;font-weight:600}
+.anio-top button{background:none;border:none;color:#fff;font-size:20px;width:44px;height:44px}
+.anio-cuerpo{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:0 28px calc(env(safe-area-inset-bottom,0px) + 28px);overflow:hidden}
+.anio-cuerpo>*{animation:fadeUp .5s ease both}
+.anio-cuerpo>:nth-child(2){animation-delay:.12s}.anio-cuerpo>:nth-child(3){animation-delay:.24s}.anio-cuerpo>:nth-child(4){animation-delay:.36s}
+.anio-pre{font-size:19px;font-weight:500;line-height:1.35}
+.anio-num{font-family:'DM Serif Display',serif;font-size:112px;line-height:1.05;letter-spacing:-2px;overflow-wrap:anywhere}
+.anio-num.m{font-size:64px}.anio-num.s{font-size:46px;letter-spacing:-1px}
+.anio-post{font-size:21px;font-weight:600;line-height:1.35}
+.anio-extra{font-size:16px;line-height:1.6;margin-top:22px;opacity:.92}
+.anio-tapas{display:flex;gap:10px;margin-top:24px}
+.anio-tapas img{width:30%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.anio-res{display:grid;grid-template-columns:1fr 1fr;gap:18px 14px;margin-top:20px}
+.anio-res b{display:block;font-family:'DM Serif Display',serif;font-weight:400;font-size:36px;line-height:1.1}
+.anio-res span{font-size:14px;opacity:.85}
+.anio-btn{margin-top:28px;min-height:50px;border:none;border-radius:14px;background:#fff;color:#1a1814;font-size:16px;font-weight:600}
+@media (prefers-reduced-motion:reduce){.anio-cuerpo>*{animation:none}}
+
 /* === iPHONE === */
 :root{--pie:max(4px,calc(env(safe-area-inset-bottom,0px) - 20px))}
 #toast{bottom:calc(80px + var(--pie))}
@@ -469,6 +493,7 @@ img.book-cover,img.serie-poster{display:block}
       </div>
       <!-- CUENTA REGRESIVA -->
       <div id="cuenta-regresiva"></div>
+      <div id="anio-card"></div>
       <div class="quick-stats fu fu3">
         <div class="stat-card"><div class="stat-num" id="stat-hab">—</div><div class="stat-label">Hábitos hoy</div></div>
         <div class="stat-card"><div class="stat-num" style="color:var(--accent4)" id="stat-racha">—</div><div class="stat-label">Días de racha</div></div>
@@ -487,6 +512,7 @@ img.book-cover,img.serie-poster{display:block}
               <div style="font-size:12px;color:var(--text3)" id="stats-xp">0 / 500 XP</div>
             </div>
             <div class="level-bar"><div class="level-fill" id="stats-xp-bar" style="width:0%"></div></div>
+            <div onclick="event.stopPropagation();abrirAnio()" style="font-size:13px;color:var(--accent);padding:12px 0 2px">✨ Ver mi año en FranOS →</div>
             <div id="stats-nivel-desc" style="display:none;margin-top:10px;font-size:13px;color:var(--text2);line-height:1.6;border-top:1px solid var(--border);padding-top:10px"></div>
             <div style="margin-top:14px">
               <div class="card-label">📊 Uso de la semana</div>
@@ -777,6 +803,7 @@ img.book-cover,img.serie-poster{display:block}
 </div>
 
 <!-- FAB, MODAL, TOAST: outside #app so no overflow clipping -->
+<div id="anio" onclick="tocarAnio(event)"></div>
 <button id="fab-btn" onclick="openModal('captura')" aria-label="Agregar"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <div id="modal-overlay" onclick="handleOverlayClick(event)">
@@ -1368,6 +1395,131 @@ function switchTab(section, tab){
 function showToast(msg){const t=document.getElementById('toast');if(!t)return;t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
 
 // ── HOME ──
+// ── TU AÑO EN FRANOS ──
+let anioSlides=[], anioPos=0, anioImg=null, anioCargando=false;
+function anioResumen(){ const h=nowAR(); return h.getMonth()<=1?h.getFullYear()-1:h.getFullYear(); }
+function loadAnioCard(){
+  const el=document.getElementById('anio-card'); if(!el) return;
+  const m=nowAR().getMonth();
+  el.innerHTML=(m===11||m===0)?`<div class="card" onclick="abrirAnio()" style="cursor:pointer;border:none;background:linear-gradient(120deg,#d4845a,#b3527a 55%,#7b6fcd);color:#fff"><div class="row-between"><div><div style="font-family:'DM Serif Display',serif;font-size:23px;line-height:1.2">Tu ${anioResumen()} en FranOS</div><div style="font-size:13px;opacity:.9;margin-top:3px">Mirá todo lo que hiciste</div></div><div style="font-size:22px">→</div></div></div>`:'';
+}
+async function sbTodo(tabla,query){
+  let out=[];
+  for(let i=0;i<20;i++){
+    const r=await sb(tabla,'GET',null,`${query}&limit=1000&offset=${i*1000}`);
+    out=out.concat(r); if(r.length<1000) break;
+  }
+  return out;
+}
+function mejorRacha(fechas){
+  const f=[...new Set(fechas)].sort(); let max=0,act=0,prev=null;
+  for(const x of f){ const t=Date.parse(x+'T12:00:00Z'); act=(prev!==null&&Math.round((t-prev)/864e5)===1)?act+1:1; max=Math.max(max,act); prev=t; }
+  return max;
+}
+function masRepetido(lista){ const c={}; lista.filter(Boolean).forEach(x=>c[x]=(c[x]||0)+1); return Object.entries(c).sort((a,b)=>b[1]-a[1])[0]||null; }
+async function abrirAnio(){
+  if(anioCargando) return; anioCargando=true; showToast('Armando tu año...');
+  try{
+    const Y=anioResumen(), d=`${Y}-01-01`, h=`${Y}-12-31`;
+    const porFecha=`?fecha=gte.${d}&fecha=lte.${h}`, porAlta=`?created_at=gte.${d}T03:00:00Z&created_at=lt.${Y+1}-01-01T03:00:00Z`;
+    let fallas=0;
+    const q=(t,x)=>sbTodo(t,x).catch(e=>{fallas++;console.warn('año',t,e.message);return [];});
+    const [ses,ent,hab,logs,lib,ser,fin,not,dia]=await Promise.all([
+      q('sesiones',porFecha+'&select=fecha&order=fecha.asc'), q('entrenamientos',porFecha+'&order=fecha.asc'),
+      q('habitos','?select=id,nombre,icono&order=created_at.asc'), q('habitos_log',porFecha+'&completado=eq.true&select=habito_id,fecha&order=fecha.asc'),
+      q('libros',porAlta+'&order=created_at.asc'), q('series',porAlta+'&order=created_at.asc'),
+      q('finanzas',porFecha+'&order=fecha.asc'), q('notas',porAlta+'&select=texto&order=created_at.asc'), q('diario',porFecha+'&order=fecha.asc')]);
+    if(fallas===9) throw new Error('sin conexión');
+    anioSlides=armarAnio(Y,{ses,ent,hab,logs,lib,ser,fin,not,dia}); anioPos=0; anioImg=null;
+    document.getElementById('anio').classList.add('open'); pintarAnio();
+    if(fallas) showToast('Faltaron algunos datos, probá de nuevo más tarde');
+  }catch(e){ console.warn('año:',e.message); showToast('No se pudo armar, probá de nuevo'); }
+  finally{ anioCargando=false; }
+}
+function armarAnio(Y,D){
+  const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const n=x=>Number(x).toLocaleString('es-AR'), pl=(k,a,b)=>k===1?a:b;
+  const F={cal:'linear-gradient(160deg,#d4845a,#a8443a)',vio:'linear-gradient(160deg,#7b6fcd,#3f3490)',ver:'linear-gradient(160deg,#3f9a7c,#17564a)',ros:'linear-gradient(160deg,#c25f86,#6a2a63)',azu:'linear-gradient(160deg,#3f7fb8,#1d3a78)',osc:'linear-gradient(160deg,#2a2a35,#0f0f11)'};
+  const S=[], R=[];
+  const add=(f,pre,num,post,extra='',cl='')=>S.push({f,html:`<div class="anio-pre">${pre}</div><div class="anio-num ${cl}">${num}</div><div class="anio-post">${post}</div>${extra?`<div class="anio-extra">${extra}</div>`:''}`});
+  const tapas=l=>{const u=l.filter(x=>/^https:/.test(x||'')).slice(0,3);return u.length?`<div class="anio-tapas">${u.map(x=>`<img src="${esc(x)}" onerror="this.remove()">`).join('')}</div>`:'';};
+  const nombre=(currentUser?.id&&localStorage.getItem('franos-nombre-'+currentUser.id))||'Fran';
+  S.push({f:F.cal,html:`<div class="anio-pre">${esc(nombre)}, este fue</div><div class="anio-num">tu ${Y}</div><div class="anio-post">en FranOS</div><div class="anio-extra">Tocá para seguir →</div>`});
+  const dias=new Set(D.ses.map(x=>x.fecha)).size, racha=mejorRacha(D.ses.map(x=>x.fecha));
+  if(dias){ add(F.vio,'Abriste la app',n(dias),pl(dias,'día distinto','días distintos'),`Tu mejor racha fue de <b>${racha} ${pl(racha,'día','días')}</b>${racha>1?' seguidos':''}.`); R.push([n(dias),pl(dias,'día en la app','días en la app')],[n(racha),pl(racha,'día de mejor racha','días de mejor racha')]); }
+  if(D.ent.length){
+    const k=D.ent.length, min=D.ent.reduce((a,x)=>a+(Number(x.duracion)||0),0), fav=masRepetido(D.ent.map(x=>x.tipo)), mes=masRepetido(D.ent.map(x=>(x.fecha||'').slice(5,7)));
+    add(F.ver,'Entrenaste',n(k),pl(k,'vez','veces'),[min?`Sumaste <b>${min>=60?n(Math.round(min/60))+' '+pl(Math.round(min/60),'hora','horas'):min+' minutos'}</b>.`:'',fav?`Lo que más hiciste: <b>${esc(fav[0])}</b>.`:'',mes?`Tu mejor mes: <b>${MESES[Number(mes[0])-1].toLowerCase()}</b>.`:''].filter(Boolean).join('<br>'));
+    R.push([n(k),pl(k,'entreno','entrenos')]);
+  }
+  if(D.logs.length){
+    const k=D.logs.length, top=masRepetido(D.logs.map(x=>x.habito_id)), hb=top&&D.hab.find(x=>String(x.id)===String(top[0]));
+    add(F.azu,'Cumpliste tus hábitos',n(k),pl(k,'vez','veces'),hb?`Tu hábito estrella: <b>${esc(hb.icono||'⭐')} ${esc(hb.nombre)}</b>, ${n(top[1])} ${pl(top[1],'vez','veces')}.`:'');
+    R.push([n(k),pl(k,'hábito cumplido','hábitos cumplidos')]);
+  }
+  const leidos=D.lib.filter(x=>x.estado==='leido'), pags=D.lib.reduce((a,x)=>a+(x.estado==='leido'?Number(x.paginas_total)||Number(x.pagina_actual)||0:Number(x.pagina_actual)||0),0);
+  if(leidos.length||pags){
+    const k=leidos.length, usa=k?leidos:D.lib.filter(x=>Number(x.pagina_actual)>0);
+    add(F.ros,k?'Terminaste':'Leíste',n(k||pags),k?pl(k,'libro','libros'):pl(pags,'página','páginas'),`${k&&pags?`Son <b>${n(pags)} páginas</b> en total.<br>`:''}${usa.slice(0,3).map(x=>esc(x.titulo)).join(' · ')}${tapas(usa.map(x=>x.cover_url))}`);
+    R.push([n(k||pags),k?pl(k,'libro leído','libros leídos'):'páginas leídas']);
+  }
+  const vistas=D.ser.filter(x=>x.estado==='visto');
+  if(vistas.length){ const k=vistas.length; add(F.vio,'Terminaste de ver',n(k),pl(k,'serie o peli','series y pelis'),`${vistas.slice(0,3).map(x=>esc(x.titulo)).join(' · ')}${tapas(vistas.map(x=>x.poster_url))}`); R.push([n(k),pl(k,'serie o peli','series y pelis')]); }
+  const gas=D.fin.filter(x=>x.tipo==='gasto');
+  if(gas.length){
+    const tot=gas.reduce((a,x)=>a+Number(x.monto),0), c={}; gas.forEach(x=>{const k=x.categoria||'Otros';c[k]=(c[k]||0)+Number(x.monto);});
+    const top=Object.entries(c).sort((a,b)=>b[1]-a[1])[0], may=[...gas].sort((a,b)=>b.monto-a.monto)[0], t=fmtMoney(tot);
+    add(F.cal,'Anotaste gastos por',t,`en ${n(gas.length)} ${pl(gas.length,'movimiento','movimientos')}`,`Donde más se fue: <b>${CAT_ICONS[top[0]]||'📦'} ${esc(top[0])}</b>, ${Math.round(top[1]/tot*100)}%.<br>El más grande: <b>${esc(may.descripcion)}</b>, ${fmtMoney(may.monto)}.`,t.length>10?'s':'m');
+  }
+  const ent=D.dia.filter(x=>(x.texto||'').trim()), pal=ent.reduce((a,x)=>a+x.texto.trim().split(/\s+/).length,0), log=D.dia.reduce((a,x)=>a+(Array.isArray(x.logros)?x.logros.length:0),0);
+  if(D.not.length||ent.length){
+    const k=D.not.length;
+    if(k) add(F.osc,'Guardaste',n(k),pl(k,'idea','ideas'),ent.length?`Y escribiste <b>${n(ent.length)} ${pl(ent.length,'día','días')}</b> en el diario: ${n(pal)} palabras${log?` y ${n(log)} ${pl(log,'logro','logros')}`:''}.`:'');
+    else add(F.osc,'Escribiste en el diario',n(ent.length),pl(ent.length,'día','días'),`Son ${n(pal)} palabras.`);
+    if(k) R.push([n(k),pl(k,'idea guardada','ideas guardadas')]);
+  }
+  const xp=getXP();
+  if(xp>0) R.push([n(xp),'XP']);
+  const res=R.slice(0,8);
+  S.push(res.length?{f:'linear-gradient(150deg,#d4845a,#b3527a 50%,#5548aa)',fin:{Y,nombre,res},html:`<div class="anio-num m">Tu ${Y}</div><div class="anio-res">${res.map(r=>`<div><b>${r[0]}</b><span>${r[1]}</span></div>`).join('')}</div><button class="anio-btn" onclick="event.stopPropagation();compartirAnio()">Compartir</button>`}
+    :{f:F.vio,html:`<div class="anio-num s">Todavía no hay nada para contar</div><div class="anio-extra">Cargá entrenos, libros o hábitos y volvé a mirar.</div>`});
+  return S;
+}
+function pintarAnio(){
+  const el=document.getElementById('anio'), s=anioSlides[anioPos];
+  el.style.background=s.f;
+  el.innerHTML=`<div class="anio-barras">${anioSlides.map((_,i)=>`<i class="${i<=anioPos?'on':''}"></i>`).join('')}</div><div class="anio-top"><span>FranOS</span><button aria-label="Cerrar" onclick="event.stopPropagation();cerrarAnio()">✕</button></div><div class="anio-cuerpo">${s.html}</div>`;
+  if(s.fin&&!anioImg) dibujarAnio(s.fin).then(b=>{anioImg=b;}).catch(e=>console.warn('imagen año:',e.message));
+}
+function tocarAnio(e){
+  const atras=e.clientX<innerWidth*.3;
+  if(atras){ if(anioPos>0){anioPos--;pintarAnio();} }
+  else if(anioPos<anioSlides.length-1){anioPos++;pintarAnio();}
+}
+function cerrarAnio(){ document.getElementById('anio').classList.remove('open'); }
+// Imagen 1080x1920 para historias. No incluye plata.
+async function dibujarAnio({Y,nombre,res}){
+  try{ await Promise.all([document.fonts.load("100px 'DM Serif Display'"),document.fonts.load("500 36px 'DM Sans'")]); }catch{}
+  const c=document.createElement('canvas'); c.width=1080; c.height=1920; const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,1080,1920); g.addColorStop(0,'#d4845a'); g.addColorStop(.5,'#b3527a'); g.addColorStop(1,'#5548aa');
+  x.fillStyle=g; x.fillRect(0,0,1080,1920); x.fillStyle='#fff';
+  x.font="500 44px 'DM Sans',sans-serif"; x.fillText(nombre,100,330);
+  x.font="190px 'DM Serif Display',serif"; x.fillText(`Mi ${Y}`,92,520);
+  res.forEach((r,i)=>{ const px=100+(i%2)*460, py=760+Math.floor(i/2)*220;
+    x.font="110px 'DM Serif Display',serif"; x.fillText(r[0],px,py,420);
+    x.font="500 36px 'DM Sans',sans-serif"; x.fillText(r[1],px,py+56,420); });
+  x.font="52px 'DM Serif Display',serif"; x.fillText('FranOS',100,1700);
+  return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('sin imagen')),'image/png'));
+}
+async function compartirAnio(){
+  if(!anioImg){ showToast('Preparando la imagen, tocá de nuevo'); return; }
+  const f=new File([anioImg],`mi-${anioResumen()}-franos.png`,{type:'image/png'});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f]}); return; }
+    const a=document.createElement('a'); a.href=URL.createObjectURL(f); a.download=f.name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  }catch(e){ if(e.name!=='AbortError') showToast('No se pudo compartir'); }
+}
+
 // ── CUENTA REGRESIVA (metas con fecha) ──
 function diasHasta(fecha){ return Math.round((new Date(fecha+'T12:00:00Z') - new Date(today()+'T12:00:00Z'))/86400000); }
 async function loadCuentaRegresiva(){
@@ -1405,6 +1557,7 @@ async function loadCuentaRegresiva(){
 
 async function loadHome(){
   loadCuentaRegresiva();
+  loadAnioCard();
   try{
     const prios=await sb('prioridades','GET',null,`?fecha=eq.${today()}&order=orden.asc`);
     renderTop3(prios);

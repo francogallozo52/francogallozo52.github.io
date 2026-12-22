@@ -337,6 +337,18 @@ input.top3-text:focus{
 .book-progress-bar{height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;margin-bottom:4px}
 .book-progress-fill{height:100%;background:var(--accent3);border-radius:2px;transition:width .4s}
 .book-progress-text{font-size:10px;color:var(--text3);font-weight:500}
+/* === VIAJE === */
+.vj-num{font-family:'DM Serif Display',serif;font-size:42px;line-height:1.1}
+.vj-par{display:flex;gap:14px;cursor:pointer;position:relative;padding-bottom:18px}
+.vj-par:last-of-type{padding-bottom:4px}
+.vj-par i{width:12px;height:12px;border-radius:50%;border:2px solid var(--text3);margin-top:5px;flex-shrink:0;background:var(--bg2);z-index:1}
+.vj-par:not(:last-of-type)::before{content:'';position:absolute;left:5px;top:12px;bottom:-6px;width:2px;background:var(--border)}
+.vj-par.ya i{background:var(--accent3);border-color:var(--accent3)}
+.vj-par.aca i{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 4px var(--glow)}
+.vj-ciu{font-size:16px;font-weight:600}
+.vj-sub{font-size:13px;color:var(--text3);margin-top:2px;line-height:1.4;overflow-wrap:anywhere}
+.vj-link{font-size:14px;color:var(--accent);cursor:pointer;padding:6px 0}
+
 /* === MISIONES === */
 .mision{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--border);cursor:pointer}
 .mision:first-of-type{border-top:none}
@@ -502,6 +514,7 @@ img.book-cover,img.serie-poster{display:block}
       </div>
       <!-- CUENTA REGRESIVA -->
       <div id="cuenta-regresiva"></div>
+      <div id="viaje-card"></div>
       <div id="anio-card"></div>
       <div class="quick-stats fu fu3">
         <div class="stat-card"><div class="stat-num" id="stat-hab">—</div><div class="stat-label">Hábitos hoy</div></div>
@@ -564,6 +577,7 @@ img.book-cover,img.serie-poster{display:block}
         <span style="font-size:13px;color:var(--text3);font-weight:400">Cerrar sesión</span>
       </div>
     </div>
+<div class="screen" id="screen-viaje"><div id="viaje-cuerpo"></div></div>
 <div class="screen" id="screen-yo">
       <div class="section-title fu fu1">Yo</div>
       <div class="tabs fu fu1" style="grid-template-columns:1fr 1fr 1fr 1fr">
@@ -816,7 +830,7 @@ img.book-cover,img.serie-poster{display:block}
 
 <!-- FAB, MODAL, TOAST: outside #app so no overflow clipping -->
 <div id="anio" onclick="tocarAnio(event)"></div>
-<button id="fab-btn" onclick="openModal('captura')" aria-label="Agregar"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+<button id="fab-btn" onclick="openModal(viaje&&document.getElementById('screen-viaje').classList.contains('active')?'viaje-gasto':'captura')" aria-label="Agregar"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <div id="modal-overlay" onclick="handleOverlayClick(event)">
   <div id="modal-content"></div>
@@ -1360,6 +1374,7 @@ function toggleTheme(){
 }
 
 function goTo(screen, navItem){
+  if(screen==='home'&&viajeEnCurso()&&!viajeVerInicio) screen='viaje';
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
   const el = document.getElementById('screen-'+screen);
@@ -1368,6 +1383,7 @@ function goTo(screen, navItem){
   const fab = document.getElementById('fab-btn');
   if(fab) fab.style.display = screen==='diario'?'none':'flex';
   if(screen==='home') loadHome();
+  if(screen==='viaje') pintarViaje();
   if(screen==='yo') loadHabitos();
   if(screen==='notas') loadNotas(cFilter);
   if(screen==='agenda'){loadAgenda();loadFinanzas();}
@@ -1407,6 +1423,129 @@ function switchTab(section, tab){
 function showToast(msg){const t=document.getElementById('toast');if(!t)return;t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
 
 // ── HOME ──
+// ── MODO VIAJE ──
+let viaje=null, viajeParadas=[], viajeGastos=[], viajeDiario=[], viajeError='', viajeVerInicio=false, viajeAbierto=false;
+const VJ_CAT={'Comida':'🍽️','Transporte':'🚆','Alojamiento':'🛏️','Paseos':'🎟️','Compras':'🛍️','Otros':'📦'};
+const vjEsc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const vjEur=n=>'€'+Number(n).toLocaleString('es-AR',{maximumFractionDigits:2});
+// En el viaje manda la fecha del celu, no la de Argentina
+function vjHoy(){ return new Date().toLocaleDateString('en-CA'); }
+function vjDias(a,b){ return Math.round((Date.parse(b+'T12:00:00Z')-Date.parse(a+'T12:00:00Z'))/864e5); }
+function vjFecha(f){ const [,m,d]=f.split('-'); return `${Number(d)} de ${MESES[Number(m)-1].toLowerCase()}`; }
+function vjNum(id){ let v=(document.getElementById(id)?.value||'').trim().replace(/[^\d.,]/g,''); if(v.includes(',')) v=v.replace(/\./g,'').replace(',','.'); else if(/^\d{1,3}(\.\d{3})+$/.test(v)) v=v.replace(/\./g,''); return parseFloat(v)||0; }
+function viajeEnCurso(){ if(!viaje) return false; const h=vjHoy(); return h>=viaje.desde&&(viaje.hasta?h<=viaje.hasta:vjDias(viaje.desde,h)<=60); }
+function vjOrden(){ return [...viajeParadas].sort((a,b)=>(a.llegada||'9999').localeCompare(b.llegada||'9999')||String(a.created_at||'').localeCompare(String(b.created_at||''))); }
+function vjCiudad(f){ return vjOrden().filter(p=>p.llegada&&p.llegada<=f).pop()?.ciudad||''; }
+async function loadViaje(){
+  try{
+    const vs=await sb('viajes','GET',null,'?order=desde.desc&limit=1');
+    viaje=vs[0]||null; viajeError='';
+    if(viaje){
+      const h=viaje.hasta||'2999-12-31';
+      [viajeParadas,viajeGastos,viajeDiario]=await Promise.all([
+        sb('viaje_paradas','GET',null,`?viaje_id=eq.${viaje.id}&order=created_at.asc`), sb('viaje_gastos','GET',null,`?viaje_id=eq.${viaje.id}&order=fecha.desc,created_at.desc`),
+        sb('diario','GET',null,`?fecha=gte.${viaje.desde}&fecha=lte.${h}&order=fecha.desc`)]);
+    }else{ viajeParadas=[];viajeGastos=[];viajeDiario=[]; }
+  }catch(e){ console.warn('viaje:',e.message); viajeError=/PGRST205|42P01|does not exist/.test(e.message)?'sql':'red'; }
+  const c=document.getElementById('viaje-card');
+  if(c){
+    const pasado=viaje&&!viajeEnCurso()&&vjHoy()>viaje.desde;
+    c.innerHTML=viajeError==='red'?'':`<div class="card" style="cursor:pointer" onclick="viajeVerInicio=false;goTo('viaje',document.querySelector('.nav-item'))"><div class="row-between"><div style="font-size:15px;font-weight:500">✈️ ${viaje?vjEsc(viaje.nombre):'Armá tu modo viaje'}</div><div style="font-size:13px;color:var(--accent)">${!viaje?'Empezar':pasado?'Ver recuerdos':viajeEnCurso()?'Volver al viaje':'Preparar'} →</div></div></div>`;
+  }
+  const act=document.querySelector('.screen.active')?.id;
+  if(act==='screen-viaje'&&document.activeElement?.id!=='vj-diario') pintarViaje();
+  if(viajeEnCurso()&&!viajeAbierto){ viajeAbierto=true; if(act==='screen-home') goTo('home',document.querySelector('.nav-item')); }
+}
+function pintarViaje(){
+  const el=document.getElementById('viaje-cuerpo'); if(!el) return;
+  const volver=`<div class="vj-link" onclick="viajeVerInicio=true;goTo('home',document.querySelector('.nav-item'))">← Ver el Inicio normal</div>`;
+  if(viajeError){ el.innerHTML=volver+`<div class="empty"><div class="ei">✈️</div><div class="et">${viajeError==='sql'?'Falta correr franos-viaje.sql en Supabase.':'No se pudo cargar el viaje. Revisá la conexión.'}</div><button class="btn-secondary" onclick="loadViaje()">Reintentar</button></div>`; return; }
+  if(!viaje){ el.innerHTML=volver+`<div class="section-title">Modo viaje</div><div class="section-sub">Itinerario, gastos en euros y diario por ciudad.</div><button class="btn-primary" onclick="openModal('viaje-config')">Crear mi viaje</button>`; return; }
+  const hoy=vjHoy(), curso=viajeEnCurso(), ciu=vjCiudad(hoy), faltan=vjDias(hoy,viaje.desde);
+  const sub=curso?`Día ${vjDias(viaje.desde,hoy)+1}${ciu?' · '+vjEsc(ciu):''}`:faltan>0?`${faltan===1?'Falta 1 día':`Faltan ${faltan} días`}`:'Viaje terminado';
+  const eur=viajeGastos.reduce((a,g)=>a+Number(g.euros),0), ars=viajeGastos.reduce((a,g)=>a+Number(g.euros)*Number(g.cotizacion),0);
+  const pre=Number(viaje.presupuesto)||0, cot=Number(viaje.cotizacion)||0, queda=pre-ars, pct=pre?Math.min(100,ars/pre*100):0;
+  const dRest=viaje.hasta?vjDias(curso?hoy:viaje.desde,viaje.hasta)+1:0;
+  let porDia='';
+  if(pre&&cot&&queda>0&&(curso||faltan>0)) porDia=dRest>0?`Podés gastar <b>${vjEur(Math.floor(queda/cot/dRest))} por día</b> hasta la vuelta.`:'Poné la fecha de vuelta y te digo cuánto podés gastar por día.';
+  const aca=curso?[...vjOrden()].filter(p=>p.llegada&&p.llegada<=hoy).pop()?.id:null;
+  const deHoy=viajeDiario.find(x=>x.fecha===hoy);
+  el.innerHTML=volver+`<div class="row-between"><div class="section-title" style="margin-bottom:2px">${vjEsc(viaje.nombre)}</div><div class="vj-link" onclick="openModal('viaje-config')">Editar</div></div><div class="section-sub">${sub}</div>
+  <div class="card"><div class="row-between"><div class="card-label" style="margin:0">💶 Plata</div><div class="vj-link" onclick="openModal('viaje-gasto')">+ Gasto</div></div>
+    ${pre?`<div class="vj-num" style="color:${queda<0?'var(--red)':'var(--text)'}">${fmtMoney(queda)}</div><div class="vj-sub">${queda<0?'te pasaste del presupuesto':`te quedan de ${fmtMoney(pre)}${cot&&queda>0?` · unos ${vjEur(Math.floor(queda/cot))}`:''}`}</div><div class="level-bar" style="margin:12px 0"><div class="level-fill" style="width:${pct}%;background:${pct>=90?'var(--red)':'var(--accent3)'}"></div></div>`:''}
+    <div style="font-size:14px;color:var(--text2);line-height:1.6">Gastaste <b>${vjEur(eur)}</b> (${fmtMoney(Math.round(ars))}).${porDia?'<br>'+porDia:''}</div>
+    <div class="vj-sub">Euro a ${cot?fmtMoney(cot):'—'}</div></div>
+  <div class="card"><div class="row-between" style="margin-bottom:10px"><div class="card-label" style="margin:0">🗺️ Itinerario</div><div class="vj-link" onclick="openModal('viaje-parada')">+ Ciudad</div></div>
+    ${vjOrden().map(p=>`<div class="vj-par ${p.id===aca?'aca':p.llegada&&p.llegada<hoy?'ya':''}" onclick="openModal('viaje-parada','${p.id}')"><i></i><div style="flex:1;min-width:0"><div class="vj-ciu">${vjEsc(p.ciudad)}</div><div class="vj-sub">${p.llegada?vjFecha(p.llegada):'Tocá para poner la fecha'}${p.notas?'<br>'+vjEsc(p.notas):''}</div></div></div>`).join('')||'<div class="vj-sub">Agregá tu primera ciudad.</div>'}</div>
+  ${viajeGastos.length?`<div class="card"><div class="card-label">🧾 Gastos</div>${viajeGastos.slice(0,15).map(g=>`<div class="fin-row"><div class="fin-icon">${VJ_CAT[g.categoria]||'📦'}</div><div class="fin-info"><div class="fin-name">${vjEsc(g.descripcion)}</div><div class="fin-date">${vjFecha(g.fecha)}${vjCiudad(g.fecha)?' · '+vjEsc(vjCiudad(g.fecha)):''}</div></div><div class="fin-amount">${vjEur(g.euros)}</div><div onclick="borrarViaje('viaje_gastos','${g.id}','¿Borrar este gasto?')" style="color:var(--text3);cursor:pointer;padding:8px">✕</div></div>`).join('')}${viajeGastos.length>15?`<div class="vj-sub">Se ven los últimos 15 de ${viajeGastos.length}.</div>`:''}</div>`:''}
+  <div class="card"><div class="card-label">📓 Diario${curso&&ciu?' · '+vjEsc(ciu):''}</div>
+    ${curso?`<textarea class="diario-textarea" id="vj-diario" style="min-height:110px" placeholder="¿Qué viste hoy? ¿Qué comiste?" onblur="guardarDiarioViaje(this.value)">${vjEsc(deHoy?.texto||'')}</textarea>`:faltan>0?'<div class="vj-sub">Cuando llegues, escribís acá y queda guardado por ciudad.</div>':''}
+    ${viajeDiario.filter(x=>(x.texto||'').trim()&&!(curso&&x.fecha===hoy)).map(x=>`<div style="border-top:1px solid var(--border);padding:12px 0"><div class="vj-ciu" style="font-size:14px;color:var(--accent)">${vjEsc(vjCiudad(x.fecha)||'En viaje')} · ${vjFecha(x.fecha)}</div><div style="font-size:15px;line-height:1.6;color:var(--text2);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px">${vjEsc(x.texto)}</div></div>`).join('')}</div>`;
+}
+function modalViaje(type,extra){
+  const lab=t=>`<div style="font-size:13px;color:var(--text3);margin:4px 0">${t}</div>`;
+  if(type==='viaje-config'){
+    const v=viaje||{nombre:'Europa 2027',desde:'2027-02-04',hasta:'',presupuesto:2500000,cotizacion:''};
+    if(!Number(v.cotizacion)) setTimeout(traerEuro,50);
+    return `<div class="modal-title">${viaje?'Editar viaje':'Crear viaje'} ✈️</div><input class="modal-input" id="m-vnom" placeholder="Nombre" value="${vjEsc(v.nombre)}">
+    <div class="modal-row"><div style="flex:1;min-width:0">${lab('Ida')}<input class="modal-input" id="m-vdesde" type="date" value="${v.desde}"></div><div style="flex:1;min-width:0">${lab('Vuelta (si la sabés)')}<input class="modal-input" id="m-vhasta" type="date" value="${v.hasta||''}"></div></div>
+    ${lab('Presupuesto en pesos')}<input class="modal-input" id="m-vpre" inputmode="decimal" value="${Number(v.presupuesto)?Number(v.presupuesto).toLocaleString('es-AR'):''}">
+    <div class="row-between">${lab('Pesos por euro')}<div class="vj-link" onclick="traerEuro(true)">Traer el oficial</div></div><input class="modal-input" id="m-vcot" inputmode="decimal" placeholder="Ej: 1.750" value="${Number(v.cotizacion)?Number(v.cotizacion).toLocaleString('es-AR'):''}">
+    ${viaje?'':lab('Ciudades, separadas por coma')+'<input class="modal-input" id="m-vciu" value="Madrid, Barcelona, Francia, Berlín">'}
+    <button class="btn-primary" id="m-vbtn" onclick="guardarViaje()">${viaje?'Guardar':'Crear'} ✓</button>`;
+  }
+  if(type==='viaje-parada'){
+    const p=viajeParadas.find(x=>x.id===extra)||{};
+    return `<div class="modal-title">${p.id?'Editar ciudad':'Nueva ciudad'} 🗺️</div><input class="modal-input" id="m-pciu" placeholder="Ciudad" value="${vjEsc(p.ciudad)}">${lab('Llegada')}<input class="modal-input" id="m-plle" type="date" value="${p.llegada||''}">
+    <textarea class="modal-textarea" id="m-pnot" placeholder="Notas: dónde dormís, trenes, qué querés ver">${vjEsc(p.notas)}</textarea><button class="btn-primary" onclick="guardarParada('${p.id||''}')">Guardar ✓</button>${p.id?`<button class="btn-secondary" style="color:var(--red)" onclick="borrarViaje('viaje_paradas','${p.id}','¿Borrar esta ciudad?')">Borrar</button>`:''}`;
+  }
+  return `<div class="modal-title">Gasto en euros 💶</div><div class="modal-row"><input class="modal-input" id="m-geur" inputmode="decimal" placeholder="€ 0,00"><input class="modal-input" id="m-gfec" type="date" value="${viajeEnCurso()?vjHoy():(viaje?.desde>vjHoy()?vjHoy():viaje?.hasta||vjHoy())}"></div><input class="modal-input" id="m-gdes" placeholder="¿En qué?">
+    <div class="modal-tags">${Object.entries(VJ_CAT).map(([c,i],k)=>`<button class="modal-tag ${k?'':'selected'}" data-cat="${c}" onclick="selTag(this)">${i} ${c}</button>`).join('')}</div><button class="btn-primary" id="m-gbtn" onclick="guardarGastoViaje()">Guardar ✓</button>`;
+}
+async function traerEuro(forzar){
+  const i=document.getElementById('m-vcot'); if(!i||(i.value&&forzar!==true)) return;
+  try{ const r=await fetch('https://dolarapi.com/v1/cotizaciones/eur'); if(!r.ok) throw 0; const d=await r.json(); if(!(d.venta>0)) throw 0; if(!i.value||forzar===true) i.value=Math.round(d.venta).toLocaleString('es-AR'); }
+  catch{ showToast('No pude traer el euro, ponelo a mano'); }
+}
+async function guardarViaje(){
+  const nombre=document.getElementById('m-vnom').value.trim(), desde=document.getElementById('m-vdesde').value, hasta=document.getElementById('m-vhasta').value||null;
+  if(!nombre||!desde){showToast('Poné nombre y fecha de ida');return;}
+  if(hasta&&hasta<desde){showToast('La vuelta es antes que la ida');return;}
+  const cot=vjNum('m-vcot'); if(!cot){showToast('Falta el valor del euro');return;}
+  const d={nombre,desde,hasta,presupuesto:vjNum('m-vpre'),cotizacion:cot}, btn=document.getElementById('m-vbtn'); btn.disabled=true;
+  try{
+    if(viaje) await sb('viajes','PATCH',d,`?id=eq.${viaje.id}`);
+    else{
+      const v=(await sb('viajes','POST',d))[0], cs=document.getElementById('m-vciu').value.split(',').map(x=>x.trim()).filter(Boolean);
+      for(let i=0;i<cs.length;i++) await sb('viaje_paradas','POST',{viaje_id:v.id,ciudad:cs[i],llegada:i===0?desde:null});
+    }
+    closeModal();showToast('Viaje guardado ✓');
+  }catch(e){ console.warn('viaje:',e.message); showToast('Error al guardar'); btn.disabled=false; }
+  await loadViaje(); pintarViaje();
+}
+async function guardarParada(id){
+  const ciudad=document.getElementById('m-pciu').value.trim(); if(!ciudad){showToast('Poné la ciudad');return;}
+  const d={ciudad,llegada:document.getElementById('m-plle').value||null,notas:document.getElementById('m-pnot').value.trim()||null};
+  try{ if(id) await sb('viaje_paradas','PATCH',d,`?id=eq.${id}`); else await sb('viaje_paradas','POST',{...d,viaje_id:viaje.id}); closeModal();showToast('Guardado ✓');await loadViaje(); }catch{showToast('Error al guardar');}
+}
+async function guardarGastoViaje(){
+  const euros=vjNum('m-geur'), cat=document.querySelector('#modal-content .modal-tag.selected')?.dataset.cat||'Otros';
+  if(!euros){showToast('Poné cuántos euros');return;}
+  const btn=document.getElementById('m-gbtn'); btn.disabled=true;
+  try{ await sb('viaje_gastos','POST',{viaje_id:viaje.id,fecha:document.getElementById('m-gfec').value||vjHoy(),descripcion:document.getElementById('m-gdes').value.trim()||cat,categoria:cat,euros,cotizacion:Number(viaje.cotizacion)||0}); closeModal();showToast(`${vjEur(euros)} anotado ✓`);await loadViaje(); }
+  catch{ showToast('Error al guardar'); btn.disabled=false; }
+}
+async function borrarViaje(tabla,id,msg){ if(!confirm(msg)) return; try{ await sb(tabla,'DELETE',null,`?id=eq.${id}`); closeModal(); await loadViaje(); }catch{showToast('Error al borrar');} }
+async function guardarDiarioViaje(texto){
+  const f=vjHoy(), prev=viajeDiario.find(x=>x.fecha===f); if((prev?.texto||'')===texto) return;
+  try{
+    const ex=await sb('diario','GET',null,`?fecha=eq.${f}`);
+    if(ex.length) await sb('diario','PATCH',{texto},`?fecha=eq.${f}`); else await sb('diario','POST',{fecha:f,texto,logros:[]});
+    if(prev) prev.texto=texto; else viajeDiario.unshift({fecha:f,texto}); showToast('Diario guardado ✓');
+    if(texto.trim().length>10) earnXP('diario-entrada',1,1);
+  }catch{ showToast('No se guardó, revisá la conexión'); }
+}
+
 // ── MISIONES DE LA SEMANA ──
 // Se eligen con lo que pasó ANTES del lunes, así no cambian durante la semana.
 const MISION_XP=10, MISION_BONUS=20;
@@ -1631,6 +1770,7 @@ async function loadCuentaRegresiva(){
 
 async function loadHome(){
   loadCuentaRegresiva();
+  loadViaje();
   loadAnioCard();
   loadMisiones();
   try{
@@ -2189,6 +2329,7 @@ function openModal(type,extra=''){
     <div style="font-size:12px;color:var(--text3);margin:10px 0 4px">📅 Fecha límite (opcional)</div>
     <input class="modal-input" id="m-mfecha" type="date">
     <button class="btn-primary" onclick="guardarMeta()" style="margin-top:10px">Crear ✓</button>`;}
+  else if(type.startsWith('viaje')){html+=modalViaje(type,extra);}
   else if(type==='abono'){html+=`<div class="modal-title">Abonar a meta</div><input class="modal-input" id="m-abono" type="number" placeholder="Monto $"><button class="btn-primary" onclick="guardarAbono('${extra}')">Abonar ✓</button>`;}
   else if(type==='logro'){html+=`<div class="modal-title">Agregar logro</div><input class="modal-input" id="m-logro" placeholder="¿Qué lograste hoy?"><button class="btn-primary" onclick="guardarLogro()">Agregar ✓</button>`;}
   else if(type==='libro'){html+=`<div class="modal-title">Agregar libro 📚</div><input class="modal-input" id="m-btit" placeholder="Título"><input class="modal-input" id="m-baut" placeholder="Autor"><select class="modal-input" id="m-best"><option value="leyendo">📖 Leyendo</option><option value="pendiente" selected>📚 Pendiente</option><option value="leido">✅ Leído</option></select><div class="modal-row"><input class="modal-input" id="m-bpags" type="number" placeholder="Total de páginas" style="margin-bottom:0"><input class="modal-input" id="m-bpag" type="number" placeholder="Página actual" style="margin-bottom:0"></div><button class="btn-primary" onclick="guardarLibro()" style="margin-top:10px">Agregar ✓</button>`;}

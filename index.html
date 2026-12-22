@@ -337,6 +337,15 @@ input.top3-text:focus{
 .book-progress-bar{height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;margin-bottom:4px}
 .book-progress-fill{height:100%;background:var(--accent3);border-radius:2px;transition:width .4s}
 .book-progress-text{font-size:10px;color:var(--text3);font-weight:500}
+/* === MISIONES === */
+.mision{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--border);cursor:pointer}
+.mision:first-of-type{border-top:none}
+.mision-ic{width:38px;height:38px;border-radius:12px;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.mision.ok .mision-ic{background:var(--accent3);color:#fff}
+.mision-tx{flex:1;min-width:0;font-size:15px;font-weight:500;line-height:1.3}
+.mision.ok .mision-tx{color:var(--text3)}
+.mision-n{font-size:13px;color:var(--text2);white-space:nowrap}
+
 /* === TU AÑO === */
 #anio{position:fixed;inset:0;z-index:3000;display:none;color:#fff;transition:background .4s;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 #anio.open{display:flex;flex-direction:column}
@@ -521,6 +530,9 @@ img.book-cover,img.serie-poster{display:block}
           </div>
         </div>
       </div>
+
+      <!-- MISIONES DE LA SEMANA -->
+      <div id="misiones-home"></div>
 
       <!-- SUGERENCIA DEL DÍA -->
       <div class="card fu" style="background:linear-gradient(135deg,var(--accent2),#5548aa);border:none;margin-bottom:12px;cursor:pointer" id="sugerencia-card" onclick="irASugerencia()">
@@ -1395,6 +1407,68 @@ function switchTab(section, tab){
 function showToast(msg){const t=document.getElementById('toast');if(!t)return;t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
 
 // ── HOME ──
+// ── MISIONES DE LA SEMANA ──
+// Se eligen con lo que pasó ANTES del lunes, así no cambian durante la semana.
+const MISION_XP=10, MISION_BONUS=20;
+async function loadMisiones(){
+  const el=document.getElementById('misiones-home'); if(!el) return;
+  try{
+    const uid=currentUser?.id, ws=weekStart(), masDias=(f,n)=>new Date(Date.parse(f+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);
+    const desde=masDias(ws,-60), q=`?fecha=gte.${desde}`;
+    const [ent,habs,logs,dia,fin,sue,nut,pri,ses,notas]=await Promise.all([
+      sb('entrenamientos','GET',null,q+'&select=fecha'), sb('habitos','GET',null,'?select=id,nombre,icono,created_at&order=created_at.asc'),
+      sb('habitos_log','GET',null,q+'&completado=eq.true&select=habito_id,fecha&order=fecha.desc'), sb('diario','GET',null,q+'&select=fecha,texto'),
+      sb('finanzas','GET',null,q+'&select=fecha'), sb('sueno','GET',null,q+'&select=fecha'), sb('nutricion','GET',null,q+'&select=fecha,agua_ml'),
+      sb('prioridades','GET',null,q+'&completada=eq.true&select=id,fecha'), sb('sesiones','GET',null,q+'&select=fecha'),
+      sb('notas','GET',null,`?created_at=gte.${desde}T03:00:00Z&select=created_at`)]);
+    const dias=l=>[...new Set(l.map(x=>x.fecha))].map(fecha=>({fecha}));
+    const M=[
+      {id:'entreno',ic:'💪',tx:'Entrená 2 veces',meta:2,l:ent,ir:['yo','entreno']},
+      {id:'diario',ic:'📓',tx:'Escribí 3 días en el diario',meta:3,l:dias(dia.filter(x=>(x.texto||'').trim())),ir:['diario','entrada']},
+      {id:'plata',ic:'💰',tx:'Anotá tu plata 3 días',meta:3,l:dias(fin),ir:['agenda','fin']},
+      {id:'sueno',ic:'😴',tx:'Registrá 3 noches de sueño',meta:3,l:dias(sue),ir:['yo','salud']},
+      {id:'agua',ic:'💧',tx:'Llegá a 2 litros de agua 3 días',meta:3,l:dias(nut.filter(x=>(x.agua_ml||0)>=2000)),ir:['yo','nutricion']},
+      {id:'prios',ic:'🎯',tx:'Cumplí 5 prioridades del día',meta:5,l:pri,ir:null},
+      {id:'dias',ic:'🔥',tx:'Abrí FranOS 5 días',meta:5,l:dias(ses),ir:null},
+      {id:'notas',ic:'💡',tx:'Guardá 3 ideas',meta:3,l:notas.map(x=>({fecha:new Date(x.created_at).toLocaleDateString('en-CA',{timeZone:'America/Argentina/Buenos_Aires'})})),ir:['notas',null]}
+    ];
+    // el hábito que menos cumpliste en las dos semanas anteriores
+    const previos=habs.filter(h=>!h.created_at||h.created_at.slice(0,10)<ws), lista=previos.length?previos:habs.slice(0,1);
+    if(lista.length){
+      const quince=masDias(ws,-14), veces=h=>logs.filter(l=>String(l.habito_id)===String(h.id)&&l.fecha<ws&&l.fecha>=quince).length;
+      const h=[...lista].sort((a,b)=>veces(a)-veces(b))[0];
+      M.push({id:'habito',ic:h.icono||'⭐',tx:`${h.nombre}: cumplilo 3 veces`,meta:3,l:logs.filter(l=>String(l.habito_id)===String(h.id)),ir:['yo','habitos']});
+    }
+    // más días sin tocarlo = más prioridad; el desempate rota cada semana
+    const sem=Math.round(Date.parse(ws+'T12:00:00Z')/6048e5);
+    M.forEach((m,i)=>{
+      const ult=m.l.map(x=>x.fecha).filter(f=>f<ws).sort().pop();
+      m.peso=(ult?Math.round((Date.parse(ws+'T12:00:00Z')-Date.parse(ult+'T12:00:00Z'))/864e5):60)+((i*5+sem*3)%M.length)/100;
+      m.hecho=Math.min(m.meta,m.l.filter(x=>x.fecha>=ws&&x.fecha<=today()).length);
+    });
+    const tres=M.sort((a,b)=>b.peso-a.peso).slice(0,3);
+    if(currentUser?.id!==uid) return;
+    const k='franos-misiones-'+uid; let pag={};
+    try{pag=JSON.parse(localStorage.getItem(k)||'{}');}catch{}
+    if(pag.sem!==ws) pag={sem:ws,ok:[]};
+    let gano=0;
+    tres.forEach(m=>{ if(m.hecho>=m.meta&&!pag.ok.includes(m.id)){pag.ok.push(m.id);gano+=MISION_XP;} });
+    const todas=tres.every(m=>m.hecho>=m.meta);
+    if(todas&&!pag.ok.includes('bonus')){pag.ok.push('bonus');gano+=MISION_BONUS;}
+    if(gano){ localStorage.setItem(k,JSON.stringify(pag)); setXP(getXP()+gano); updateXPDisplay(); showToast(todas?`🏆 Misiones completas! +${gano} XP`:`🎯 Misión cumplida! +${gano} XP`); }
+    const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const quedan=7-Math.round((Date.parse(today()+'T12:00:00Z')-Date.parse(ws+'T12:00:00Z'))/864e5);
+    el.innerHTML=`<div class="card"><div class="row-between" style="margin-bottom:4px"><div class="card-label" style="margin:0">🏆 Misiones de la semana</div><div style="font-size:12px;color:var(--text3)">${quedan===1?'último día':`quedan ${quedan} días`}</div></div>`+
+      tres.map(m=>{const ok=m.hecho>=m.meta;return `<div class="mision ${ok?'ok':''}" ${m.ir?`onclick="irAMision('${m.ir[0]}','${m.ir[1]||''}')"`:''}><div class="mision-ic">${ok?'✓':esc(m.ic)}</div><div class="mision-tx">${esc(m.tx)}<div class="level-bar" style="height:4px"><div class="level-fill" style="width:${m.hecho/m.meta*100}%;background:var(--accent3)"></div></div></div><div class="mision-n">${ok?`+${MISION_XP} XP`:`${m.hecho}/${m.meta}`}</div></div>`;}).join('')+
+      `<div style="font-size:12px;color:var(--text3);padding-top:8px">${todas?`¡Las tres! Bonus de +${MISION_BONUS} XP ganado 🎉`:`+${MISION_XP} XP cada una y +${MISION_BONUS} si hacés las tres`}</div></div>`;
+  }catch(e){ console.warn('misiones:',e.message); }
+}
+function irAMision(sec,tab){
+  const nav=[...document.querySelectorAll('.nav-item')].find(n=>(n.getAttribute('onclick')||'').includes(`'${sec}'`));
+  goTo(sec,nav);
+  if(tab) [...document.querySelectorAll(`#screen-${sec} .tab`)].find(t=>(t.getAttribute('onclick')||'').includes(`'${tab}'`))?.click();
+}
+
 // ── TU AÑO EN FRANOS ──
 let anioSlides=[], anioPos=0, anioImg=null, anioCargando=false;
 function anioResumen(){ const h=nowAR(); return h.getMonth()<=1?h.getFullYear()-1:h.getFullYear(); }
@@ -1558,6 +1632,7 @@ async function loadCuentaRegresiva(){
 async function loadHome(){
   loadCuentaRegresiva();
   loadAnioCard();
+  loadMisiones();
   try{
     const prios=await sb('prioridades','GET',null,`?fecha=eq.${today()}&order=orden.asc`);
     renderTop3(prios);

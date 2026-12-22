@@ -1423,6 +1423,36 @@ function switchTab(section, tab){
 function showToast(msg){const t=document.getElementById('toast');if(!t)return;t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
 
 // ── HOME ──
+// ── NUMERITO EN EL ÍCONO: hábitos sin hacer + prioridades sin tildar de hoy ──
+let numeritoTimer=null, numeritoActual=null;
+function pedirNumerito(){ clearTimeout(numeritoTimer); numeritoTimer=setTimeout(actualizarNumerito,600); }
+async function actualizarNumerito(){
+  if(!('setAppBadge' in navigator)||!currentUser?.id) return;
+  try{
+    const h=today(), [habs,logs,pri]=await Promise.all([
+      sb('habitos','GET',null,'?select=id'), sb('habitos_log','GET',null,`?fecha=eq.${h}&completado=eq.true&select=habito_id`),
+      sb('prioridades','GET',null,`?fecha=eq.${h}&select=texto,completada`)]);
+    const hechos=new Set(logs.map(l=>String(l.habito_id)));
+    numeritoActual=habs.filter(x=>!hechos.has(String(x.id))).length+pri.filter(x=>(x.texto||'').trim()&&!x.completada).length;
+    if(numeritoActual) await navigator.setAppBadge(numeritoActual); else await navigator.clearAppBadge();
+  }catch(e){ console.warn('numerito:',e.message); }
+}
+async function activarNumerito(){
+  try{
+    const r=await Notification.requestPermission();
+    if(r==='granted'){ await actualizarNumerito(); showToast('Numerito activado ✓'); } else showToast('Quedó sin permiso');
+  }catch{ showToast('No se pudo activar'); }
+  openNotifPanel();
+}
+function filaNumerito(){
+  const caja=(t,b='')=>`<div class="row-between" style="background:var(--bg3);border-radius:14px;padding:12px 14px;margin-bottom:12px;gap:12px"><div><div style="font-size:14px;font-weight:500">🔴 Numerito en el ícono</div><div style="font-size:13px;color:var(--text2);line-height:1.4;margin-top:2px">${t}</div></div>${b}</div>`;
+  if(!('setAppBadge' in navigator)||!('Notification' in window)) return caja('Solo funciona con la app instalada en el inicio del celu.');
+  if(Notification.permission==='granted') return caja(numeritoActual===null?'Activado.':numeritoActual?`Activado. Hoy te ${numeritoActual===1?'queda 1 pendiente':`quedan ${numeritoActual} pendientes`}.`:'Activado. No te queda nada pendiente 🎉');
+  if(Notification.permission==='denied') return caja('Está bloqueado. Activá las notificaciones y los globos de FranOS en Ajustes del iPhone.');
+  return caja('Hábitos y prioridades que te faltan hoy.','<button onclick="activarNumerito()" style="background:var(--accent);color:#fff;border:none;border-radius:12px;padding:11px 16px;font-size:14px;font-weight:600">Activar</button>');
+}
+document.addEventListener('visibilitychange',()=>{ if(currentUser?.id) document.hidden?actualizarNumerito():pedirNumerito(); });
+
 // ── MODO VIAJE ──
 let viaje=null, viajeParadas=[], viajeGastos=[], viajeDiario=[], viajeError='', viajeVerInicio=false, viajeAbierto=false;
 const VJ_CAT={'Comida':'🍽️','Transporte':'🚆','Alojamiento':'🛏️','Paseos':'🎟️','Compras':'🛍️','Otros':'📦'};
@@ -1771,6 +1801,7 @@ async function loadCuentaRegresiva(){
 async function loadHome(){
   loadCuentaRegresiva();
   loadViaje();
+  pedirNumerito();
   loadAnioCard();
   loadMisiones();
   try{
@@ -1831,7 +1862,7 @@ function renderTop3(prios){
 }
 async function saveTop3(idx,texto,id){
   if(!texto.trim())return;
-  try{if(id&&id!=='')await sb('prioridades','PATCH',{texto},`?id=eq.${id}`);else{await sb('prioridades','POST',{texto,fecha:today(),orden:idx+1,completada:false});loadHome();}}catch(e){console.warn(e.message);}
+  try{if(id&&id!==''){await sb('prioridades','PATCH',{texto},`?id=eq.${id}`);pedirNumerito();}else{await sb('prioridades','POST',{texto,fecha:today(),orden:idx+1,completada:false});loadHome();}}catch(e){console.warn(e.message);}
 }
 async function checkTop3Complete(){
   try{
@@ -1842,7 +1873,7 @@ async function checkTop3Complete(){
 
 async function toggleTop3(idx,id,done){
   if(!id||id==='')return;
-  try{await sb('prioridades','PATCH',{completada:!done},`?id=eq.${id}`);
+  try{await sb('prioridades','PATCH',{completada:!done},`?id=eq.${id}`);pedirNumerito();
     if(!done) checkTop3Complete();document.querySelector(`#tr${idx} .top3-check`)?.classList.toggle('done');}catch{}
 }
 
@@ -3328,6 +3359,7 @@ function openNotifPanel(){
   }
   html += '</div>';
   
+  html += filaNumerito();
   if(history.length === 0){
     html += '<div class="empty"><div class="ei">🔔</div><div class="et">Sin notificaciones todavía</div></div>';
   } else {

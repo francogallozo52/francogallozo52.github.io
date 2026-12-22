@@ -337,6 +337,71 @@ input.top3-text:focus{
 .book-progress-bar{height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;margin-bottom:4px}
 .book-progress-fill{height:100%;background:var(--accent3);border-radius:2px;transition:width .4s}
 .book-progress-text{font-size:10px;color:var(--text3);font-weight:500}
+/* === iPHONE === */
+:root{--text3:#746e68}
+[data-theme="dark"]{--text3:#8f8b85}
+html,body{overscroll-behavior:none}
+body{-webkit-tap-highlight-color:transparent}
+.topbar{padding-top:calc(env(safe-area-inset-top,0px) + 6px);padding-bottom:8px}
+.screen{padding:10px 16px 96px;scrollbar-width:none;overscroll-behavior-y:contain}
+.screen::-webkit-scrollbar,.tabs::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+.section-title{font-size:32px;line-height:1.1;margin-bottom:12px}
+.section-title + .section-sub{margin-top:-8px}
+.card,.top3-card,.proyecto-card,.nota-card{border-radius:22px}
+.card-label,.top3-title{font-size:11px;letter-spacing:.8px}
+.top3-title{font-weight:600;text-transform:uppercase;color:var(--text3);margin-bottom:4px}
+.top3-item:last-child,.agenda-item:last-child{border-bottom:none}
+.stat-label{font-size:12px}
+.icon-btn{width:40px;height:40px;font-size:17px}
+/* 16px evita que el iPhone haga zoom al escribir */
+input,textarea,select,.modal-input,.modal-textarea,.diario-textarea,.revision-textarea,input.top3-text{font-size:16px !important}
+.modal-input{min-width:0;max-width:100%;min-height:48px}
+input[type="date"],input[type="time"]{appearance:none;-webkit-appearance:none;text-align:left}
+input::-webkit-date-and-time-value{text-align:left}
+[data-theme="dark"] input{color-scheme:dark}
+#modal-content{max-width:430px;margin:0 auto;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px));max-height:88vh;max-height:88dvh;overscroll-behavior:contain}
+.modal-tag,.nota-tag{padding:9px 15px;font-size:14px}
+.btn-primary{min-height:50px;font-size:16px}
+/* Pestañas y filtros en una sola fila */
+.tabs{scrollbar-width:none;gap:2px}
+.tab{padding:10px 4px;font-size:13px;letter-spacing:-.1px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:0 16px;-webkit-overflow-scrolling:touch}
+.chips .nota-tag{flex-shrink:0;margin:0;white-space:nowrap}
+/* Barra de abajo */
+.nav-wrap{padding-bottom:max(6px,calc(env(safe-area-inset-bottom,0px) - 12px))}
+.nav{padding:4px 4px 0}
+.nav-item{min-height:48px;padding:5px 0;gap:4px;color:var(--text3);min-width:0}
+.nav-item .ni{font-size:0;height:23px}
+.nav-item .ni svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.nav-item .nl{color:inherit;letter-spacing:-.1px}
+.nav-item.active,.nav-item.active .nl{color:var(--accent)}
+#fab-btn{bottom:calc(72px + max(6px,calc(env(safe-area-inset-bottom,0px) - 12px)));right:16px;font-size:0}
+#fab-btn svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round}
+/* Listas que habían quedado sin estilo */
+.evento-item,.fin-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.evento-item:last-child,.fin-row:last-child{border-bottom:none;padding-bottom:2px}
+.fin-icon{width:38px;height:38px;border-radius:12px;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.fin-info{flex:1;min-width:0}
+.fin-name{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fin-date{font-size:12px;color:var(--text3);margin-top:2px}
+.fin-amount{font-size:14px;font-weight:600;white-space:nowrap}
+.fin-amount.pos{color:var(--accent3)}.fin-amount.neg{color:var(--red)}
+/* Libros y series */
+.book-card,.serie-card{border-radius:18px;padding-bottom:12px;min-width:0}
+.book-cover,.book-cover-ph,.serie-poster,.serie-poster-ph{width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;background:var(--bg3);align-items:center;justify-content:center;font-size:40px;margin-bottom:10px}
+img.book-cover,img.serie-poster{display:block}
+.book-cover-ph,.serie-poster-ph{display:flex}
+.book-card>.book-title,.book-card>.book-author,.book-card>.book-status{margin-left:12px;margin-right:12px}
+.book-progress{padding:0 12px}
+.serie-info{padding:0 12px}
+.serie-title{margin-bottom:6px}
+.serie-status{display:inline-block;font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;background:var(--bg3);color:var(--text3)}
+.serie-status.viendo,.serie-status.visto{background:rgba(90,173,143,.18);color:var(--accent3)}
+.book-status{font-size:11px;padding:3px 9px}
+.serie-progress{margin-top:8px}
+.serie-progress-bar{height:4px;background:var(--bg4);border-radius:2px;overflow:hidden;margin-bottom:4px}
+.serie-progress-fill{height:100%;background:var(--accent3)}
+.serie-progress-text,.book-progress-text{font-size:11px;color:var(--text3)}
 </style>
 </head>
 <body>
@@ -562,7 +627,7 @@ input.top3-text:focus{
 <div class="screen" id="screen-notas">
       <div class="section-title fu fu1">Notas</div>
       <div class="section-sub fu fu1">Tu segunda memoria.</div>
-      <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap" class="fu fu2">
+      <div class="chips">
         <span class="nota-tag active" onclick="filterNotas('all',this)">Todas</span>
         <span class="nota-tag" onclick="filterNotas('idea',this)">💡 Ideas</span>
         <span class="nota-tag" onclick="filterNotas('investigar',this)">🔍 Investigar</span>
@@ -637,7 +702,7 @@ input.top3-text:focus{
         <div class="tab" onclick="switchTab('play','series')">🎬 Series</div>
       </div>
       <div id="play-tab-libros">
-        <div style="margin-bottom:16px" class="fu fu2">
+        <div class="chips">
           <span class="nota-tag active" onclick="filterLibros('all',this)">Todos</span>
           <span class="nota-tag" onclick="filterLibros('leyendo',this)">📖 Leyendo</span>
           <span class="nota-tag" onclick="filterLibros('pendiente',this)">📚 Pendientes</span>
@@ -650,7 +715,7 @@ input.top3-text:focus{
         </div>
       </div>
       <div id="play-tab-series" style="display:none">
-        <div style="margin-bottom:16px" class="fu fu2">
+        <div class="chips">
           <span class="nota-tag active" onclick="filterSeries('all',this)">Todas</span>
           <span class="nota-tag" onclick="filterSeries('viendo',this)">▶ Viendo</span>
           <span class="nota-tag" onclick="filterSeries('pendiente',this)">🕐 Pendiente</span>
@@ -698,19 +763,19 @@ input.top3-text:focus{
 
   <div class="nav-wrap">
     <div class="nav">
-      <button class="nav-item active" onclick="goTo('home',this)"><span class="ni">🏠</span><span class="nl">Inicio</span></button>
-      <button class="nav-item" onclick="goTo('yo',this)"><span class="ni">💎</span><span class="nl">Yo</span></button>
-      <button class="nav-item" onclick="goTo('notas',this)"><span class="ni">💡</span><span class="nl">Notas</span></button>
-      <button class="nav-item" onclick="goTo('agenda',this)"><span class="ni">🗓️</span><span class="nl">Agenda</span></button>
-      <button class="nav-item" onclick="goTo('play',this)"><span class="ni">🎮</span><span class="nl">Play</span></button>
-      <button class="nav-item" onclick="goTo('proyectos',this)"><span class="ni">🚀</span><span class="nl">Proyectos</span></button>
-      <button class="nav-item" onclick="goTo('diario',this)"><span class="ni">📓</span><span class="nl">Diario</span></button>
+      <button class="nav-item active" onclick="goTo('home',this)"><span class="ni"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span><span class="nl">Inicio</span></button>
+      <button class="nav-item" onclick="goTo('yo',this)"><span class="ni"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span><span class="nl">Yo</span></button>
+      <button class="nav-item" onclick="goTo('notas',this)"><span class="ni"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.7c.6.5.8 1.3.8 2.3h6c0-1 .2-1.8.8-2.3A6 6 0 0 0 12 3z"/></svg></span><span class="nl">Notas</span></button>
+      <button class="nav-item" onclick="goTo('agenda',this)"><span class="ni"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span class="nl">Agenda</span></button>
+      <button class="nav-item" onclick="goTo('play',this)"><span class="ni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.500l5.500 3.500-5.500 3.500z"/></svg></span><span class="nl">Play</span></button>
+      <button class="nav-item" onclick="goTo('proyectos',this)"><span class="ni"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.500" height="7.500" rx="2"/><rect x="13.500" y="3" width="7.500" height="7.500" rx="2"/><rect x="3" y="13.500" width="7.500" height="7.500" rx="2"/><rect x="13.500" y="13.500" width="7.500" height="7.500" rx="2"/></svg></span><span class="nl">Proyectos</span></button>
+      <button class="nav-item" onclick="goTo('diario',this)"><span class="ni"><svg viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 3v18M12 8h4M12 12h4"/></svg></span><span class="nl">Diario</span></button>
     </div>
   </div>
 </div>
 
 <!-- FAB, MODAL, TOAST: outside #app so no overflow clipping -->
-<button id="fab-btn" onclick="openModal('captura')">＋</button>
+<button id="fab-btn" onclick="openModal('captura')" aria-label="Agregar"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <div id="modal-overlay" onclick="handleOverlayClick(event)">
   <div id="modal-content"></div>
@@ -1363,7 +1428,14 @@ async function registrarSesion(){
     if(existing.length){
       await sb('sesiones','PATCH',{visitas:existing[0].visitas+1},`?fecha=eq.${hoy}`);
     }else{
+      const ult=await sb('sesiones','GET',null,`?fecha=lt.${hoy}&order=fecha.desc&limit=1&select=fecha`);
       await sb('sesiones','POST',{fecha:hoy,visitas:1});
+      if(ult.length && -diasHasta(ult[0].fecha)>=7){
+        setXP(getXP()-50); showToast('−50 XP por inactividad'); updateXPDisplay();
+      }else{
+        const r=await calcRacha();
+        if(r>0 && r%7===0){ setXP(getXP()+10); showToast(`🔥 ${r} días seguidos! +10 XP`); updateXPDisplay(); }
+      }
     }
   }catch(e){console.warn('sesion:',e.message);}
 }
@@ -1371,11 +1443,8 @@ async function registrarSesion(){
 async function calcRacha(){
   try{
     const logs=await sb('sesiones','GET',null,'?order=fecha.desc&select=fecha,visitas');
-    // only count days with 2+ visits
-    const diasValidos=new Set(logs.filter(l=>l.visitas>=2).map(l=>l.fecha));
-    // also include today if at least 1 visit (so it counts as soon as you open)
-    const todayLogs=logs.find(l=>l.fecha===today());
-    if(todayLogs)diasValidos.add(today());
+    // con abrirla una vez en el día alcanza
+    const diasValidos=new Set(logs.filter(l=>l.visitas>=1).map(l=>l.fecha));
     let racha=0;
     for(let i=0;i<365;i++){
       if(diasValidos.has(daysAgo(i))){racha++;}else break;
@@ -1884,7 +1953,7 @@ function openModal(type,extra=''){
   else if(type==='meta'){html+=`<div class="modal-title">Nueva meta</div>
     <input class="modal-input" id="m-mnom" placeholder="Nombre (ej: Viaje a Bariloche)">
     <div class="modal-row">
-      <input class="modal-input" id="m-mobj" type="number" placeholder="Objetivo $ (opcional con fecha)" style="margin-bottom:0">
+      <input class="modal-input" id="m-mobj" type="number" placeholder="Monto $" style="margin-bottom:0">
       <input class="modal-input" id="m-micon" placeholder="Ícono 🎯" style="margin-bottom:0">
     </div>
     <div style="font-size:12px;color:var(--text3);margin:10px 0 4px">📅 Fecha límite (opcional)</div>
